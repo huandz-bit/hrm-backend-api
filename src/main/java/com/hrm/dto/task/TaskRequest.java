@@ -3,6 +3,7 @@ package com.hrm.dto.task;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.Pattern;
 import lombok.*;
 
 import java.time.LocalDateTime;
@@ -24,6 +25,9 @@ public class TaskRequest {
 
     @Size(max = 2000, message = "Description must not exceed 2000 characters")
     private String description;
+
+    @Pattern(regexp = "LOW|MEDIUM|HIGH", message = "Workload must be LOW, MEDIUM, or HIGH")
+    private String workload;
 
     private String priority; // LOW, MEDIUM, HIGH, URGENT
 

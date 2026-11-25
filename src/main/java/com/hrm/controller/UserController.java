@@ -15,6 +15,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import com.hrm.security.UserPrincipal;
 
 import java.util.List;
 
@@ -48,25 +52,62 @@ public class UserController {
     }
 
     @PostMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR', 'MANAGER')")
     @Operation(summary = "Create a new user / employee")
-    public ResponseEntity<ApiResponse<UserResponse>> create(@Valid @RequestBody UserRequest request) {
+    public ResponseEntity<ApiResponse<UserResponse>> create(@Valid @RequestBody UserRequest request,
+                                                            @AuthenticationPrincipal UserPrincipal currentUser) {
+        if (currentUser != null && "MANAGER".equalsIgnoreCase(currentUser.getSystemRole())) {
+            request.setSystemRole(null);
+        } else {
+            rejectNonAdminRoleChange(request, currentUser);
+        }
         UserResponse response = userService.create(request);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success("User created successfully", response));
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR', 'MANAGER')")
     @Operation(summary = "Update user information")
     public ResponseEntity<ApiResponse<UserResponse>> update(@PathVariable Long id,
-                                                            @Valid @RequestBody UserRequest request) {
+                                                            @Valid @RequestBody UserRequest request,
+                                                            @AuthenticationPrincipal UserPrincipal currentUser) {
+        if (currentUser != null && "MANAGER".equalsIgnoreCase(currentUser.getSystemRole())) {
+            request.setSystemRole(null);
+        } else {
+            rejectNonAdminRoleChange(request, currentUser);
+        }
+        if (currentUser != null && !"ADMIN".equalsIgnoreCase(currentUser.getSystemRole())
+                && "ADMIN".equalsIgnoreCase(userService.getById(id).getSystemRole())) {
+            throw new AccessDeniedException("Chỉ admin được thay đổi tài khoản Admin.");
+        }
         UserResponse response = userService.update(id, request);
         return ResponseEntity.ok(ApiResponse.success("User updated successfully", response));
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR', 'MANAGER')")
     @Operation(summary = "Deactivate user")
-    public ResponseEntity<ApiResponse<Void>> delete(@PathVariable Long id) {
+    public ResponseEntity<ApiResponse<Void>> delete(@PathVariable Long id,
+                                                    @AuthenticationPrincipal UserPrincipal currentUser) {
+        if (currentUser != null && !"ADMIN".equalsIgnoreCase(currentUser.getSystemRole())
+                && "ADMIN".equalsIgnoreCase(userService.getById(id).getSystemRole())) {
+            throw new AccessDeniedException("Chỉ admin được thay đổi tài khoản Admin.");
+        }
         userService.delete(id);
         return ResponseEntity.ok(ApiResponse.success("User deactivated successfully", null));
+    }
+
+    private void rejectNonAdminRoleChange(UserRequest request, UserPrincipal currentUser) {
+        if (currentUser == null || "ADMIN".equalsIgnoreCase(currentUser.getSystemRole())
+                || request.getSystemRole() == null) return;
+        String requesterRole = currentUser.getSystemRole().toUpperCase(java.util.Locale.ROOT);
+        String requestedRole = request.getSystemRole().toUpperCase(java.util.Locale.ROOT);
+        boolean allowedRole = "HR".equals(requesterRole)
+                ? java.util.Set.of("HR", "MANAGER", "EMPLOYEE").contains(requestedRole)
+                : "MANAGER".equals(requesterRole) && "EMPLOYEE".equals(requestedRole);
+        if (!allowedRole) {
+            throw new AccessDeniedException("HR chỉ được phân vai trò HR, Manager hoặc Employee; Manager chỉ được phân vai trò Employee.");
+        }
     }
 }

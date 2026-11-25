@@ -13,6 +13,7 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 import java.util.List;
 
@@ -26,6 +27,7 @@ public class DashboardController {
     private final DashboardService dashboardService;
 
     @GetMapping("/overview")
+    @PreAuthorize("!hasRole('HR')")
     @Operation(summary = "Get overall dashboard statistics (tasks by status, overdue count, active projects)")
     public ResponseEntity<ApiResponse<DashboardOverviewResponse>> getOverview() {
         DashboardOverviewResponse response = dashboardService.getOverview();
@@ -33,6 +35,7 @@ public class DashboardController {
     }
 
     @GetMapping("/department-workload")
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Get workload report by department and employees")
     public ResponseEntity<ApiResponse<List<DepartmentWorkloadResponse>>> getDepartmentWorkload() {
         List<DepartmentWorkloadResponse> list = dashboardService.getDepartmentWorkload();

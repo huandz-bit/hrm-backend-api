@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 import java.util.List;
 
@@ -25,6 +26,7 @@ public class HrController {
     private final HrService hrService;
 
     @GetMapping("/scorecards")
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Get HR performance scorecards", description = "Calculate KPIs, completion rates, and performance scores for all employees or by department")
     public ResponseEntity<ApiResponse<List<HrScorecardResponse>>> getScorecards(
             @RequestParam(required = false) Long departmentId) {

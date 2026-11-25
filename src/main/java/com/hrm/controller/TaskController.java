@@ -17,12 +17,14 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
 @RestController
+@PreAuthorize("!hasRole('HR')")
 @RequestMapping({"/api/tasks", "/tasks"})
 @RequiredArgsConstructor
 @Validated
@@ -95,6 +97,16 @@ public class TaskController {
         Long currentUserId = userPrincipal != null ? userPrincipal.getId() : 1L;
         TaskResponse response = taskService.update(id, request, currentUserId);
         return ResponseEntity.ok(ApiResponse.success("Task updated successfully", response));
+    }
+
+    @GetMapping("/capacity-check")
+    @Operation(summary = "Check employee task capacity before assigning a task")
+    public ResponseEntity<ApiResponse<com.hrm.dto.task.TaskCapacityResponse>> checkCapacity(
+            @RequestParam Long assigneeId,
+            @RequestParam String workload,
+            @RequestParam(required = false) Long excludeTaskId) {
+        return ResponseEntity.ok(ApiResponse.success("Task capacity checked successfully",
+                taskService.checkCapacity(assigneeId, workload, excludeTaskId)));
     }
 
     @PatchMapping("/{id}/status")

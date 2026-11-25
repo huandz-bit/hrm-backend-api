@@ -45,6 +45,14 @@ public class AttachmentServiceImpl implements AttachmentService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public AttachmentResponse getAttachmentById(Long attachmentId) {
+        Attachment attachment = attachmentRepository.findById(attachmentId)
+                .orElseThrow(() -> new ResourceNotFoundException("Attachment not found with id: " + attachmentId));
+        return mapToResponse(attachment);
+    }
+
+    @Override
     public AttachmentResponse uploadFile(String entityType, Long entityId, MultipartFile file, Long currentUserId) {
         if (file.isEmpty()) {
             throw new BadRequestException("Uploaded file cannot be empty");

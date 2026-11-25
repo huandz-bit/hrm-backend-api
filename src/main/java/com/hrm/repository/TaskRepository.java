@@ -22,6 +22,8 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
 
     List<Task> findByAssigneeId(Long assigneeId);
 
+    List<Task> findByAssigneeIdAndStatusNotIn(Long assigneeId, List<String> statuses);
+
     Page<Task> findByAssigneeId(Long assigneeId, Pageable pageable);
 
     List<Task> findByCreatedById(Long createdById);

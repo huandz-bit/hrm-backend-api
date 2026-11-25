@@ -12,6 +12,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -31,8 +32,12 @@ public class AttachmentController {
     @Operation(summary = "Get attachments for an entity (TASK or PROJECT)")
     public ResponseEntity<ApiResponse<List<AttachmentResponse>>> getAttachments(
             @RequestParam String entityType,
-            @RequestParam Long entityId) {
+            @RequestParam Long entityId,
+            @AuthenticationPrincipal UserPrincipal userPrincipal) {
         List<AttachmentResponse> list = attachmentService.getAttachments(entityType, entityId);
+        if ("PROFILE_CHANGE_REQUEST".equalsIgnoreCase(entityType)) {
+            requireEvidenceAccess(list, userPrincipal);
+        }
         return ResponseEntity.ok(ApiResponse.success("Attachments retrieved successfully", list));
     }
 
@@ -43,6 +48,12 @@ public class AttachmentController {
             @RequestParam Long entityId,
             @RequestPart("file") MultipartFile file,
             @AuthenticationPrincipal UserPrincipal userPrincipal) {
+        if ("PROFILE_CHANGE_REQUEST".equalsIgnoreCase(entityType)) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST,
+                    "Attach evidence through the profile change request form."
+            );
+        }
         Long currentUserId = userPrincipal != null ? userPrincipal.getId() : 1L;
         AttachmentResponse response = attachmentService.uploadFile(entityType, entityId, file, currentUserId);
         return ResponseEntity.ok(ApiResponse.success("File uploaded successfully", response));
@@ -50,7 +61,13 @@ public class AttachmentController {
 
     @GetMapping("/download/{id}")
     @Operation(summary = "Download file attachment by ID")
-    public ResponseEntity<Resource> downloadFile(@PathVariable Long id) {
+    public ResponseEntity<Resource> downloadFile(
+            @PathVariable Long id,
+            @AuthenticationPrincipal UserPrincipal userPrincipal) {
+        AttachmentResponse metadata = attachmentService.getAttachmentById(id);
+        if ("PROFILE_CHANGE_REQUEST".equalsIgnoreCase(metadata.getEntityType())) {
+            requireEvidenceAccess(List.of(metadata), userPrincipal);
+        }
         Resource resource = attachmentService.downloadFile(id);
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_OCTET_STREAM)
@@ -63,8 +80,24 @@ public class AttachmentController {
     public ResponseEntity<ApiResponse<Void>> deleteAttachment(
             @PathVariable Long id,
             @AuthenticationPrincipal UserPrincipal userPrincipal) {
+        AttachmentResponse metadata = attachmentService.getAttachmentById(id);
+        if ("PROFILE_CHANGE_REQUEST".equalsIgnoreCase(metadata.getEntityType())) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.FORBIDDEN,
+                    "Evidence files on submitted profile requests cannot be deleted."
+            );
+        }
         Long currentUserId = userPrincipal != null ? userPrincipal.getId() : 1L;
         attachmentService.deleteAttachment(id, currentUserId);
         return ResponseEntity.ok(ApiResponse.success("Attachment deleted successfully", null));
+    }
+
+    private void requireEvidenceAccess(List<AttachmentResponse> evidence, UserPrincipal userPrincipal) {
+        if (userPrincipal == null) throw new AccessDeniedException("Authentication required.");
+        boolean reviewer = "ADMIN".equalsIgnoreCase(userPrincipal.getSystemRole())
+                || "HR".equalsIgnoreCase(userPrincipal.getSystemRole());
+        boolean owner = evidence.stream().allMatch(file ->
+                userPrincipal.getId().equals(file.getUploadedById()));
+        if (!reviewer && !owner) throw new AccessDeniedException("You cannot access this evidence.");
     }
 }

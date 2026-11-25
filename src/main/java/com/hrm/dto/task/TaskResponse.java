@@ -18,6 +18,7 @@ public class TaskResponse {
     private String projectName;
     private String title;
     private String description;
+    private String workload;
     private String priority;
     private String status;
     private String statusNote;

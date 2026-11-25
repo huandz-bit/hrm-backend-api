@@ -20,6 +20,7 @@ public class EmployeeProfileDto {
     private String gender;
     private String address;
     private String cccd;
+    private String departmentBusiness;
     private List<Object> skills;
     private List<Object> educations;
     private List<Object> certifications;

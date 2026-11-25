@@ -62,6 +62,7 @@ CREATE TABLE IF NOT EXISTS tasks (
     project_id BIGINT NOT NULL,
     title VARCHAR(255) NOT NULL,
     description VARCHAR(2000),
+    workload VARCHAR(20) NOT NULL DEFAULT 'MEDIUM' CHECK (workload IN ('LOW', 'MEDIUM', 'HIGH')),
     priority VARCHAR(50) NOT NULL DEFAULT 'MEDIUM', -- LOW, MEDIUM, HIGH, URGENT
     status VARCHAR(50) NOT NULL DEFAULT 'TODO', -- TODO, IN_PROGRESS, REVIEW, COMPLETED, CANCELLED
     status_note VARCHAR(2000),
@@ -75,6 +76,31 @@ CREATE TABLE IF NOT EXISTS tasks (
     CONSTRAINT fk_task_assignee FOREIGN KEY (assignee_id) REFERENCES users(id) ON DELETE SET NULL,
     CONSTRAINT fk_task_creator FOREIGN KEY (created_by) REFERENCES users(id)
 );
+
+-- 5a. EMPLOYEE PROFILES
+CREATE TABLE IF NOT EXISTS employee_profiles (
+    user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    avatar_url VARCHAR(500),
+    phone VARCHAR(20),
+    date_of_birth DATE,
+    gender VARCHAR(20),
+    address VARCHAR(500),
+    cccd VARCHAR(12),
+    department_business VARCHAR(255),
+    skills JSONB NOT NULL DEFAULT '[]'::jsonb,
+    educations JSONB NOT NULL DEFAULT '[]'::jsonb,
+    certifications JSONB NOT NULL DEFAULT '[]'::jsonb,
+    languages JSONB NOT NULL DEFAULT '[]'::jsonb,
+    notes JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Apply new columns when the schema already existed before these fields were added.
+ALTER TABLE tasks ADD COLUMN IF NOT EXISTS workload VARCHAR(20) NOT NULL DEFAULT 'MEDIUM';
+ALTER TABLE tasks DROP CONSTRAINT IF EXISTS tasks_workload_check;
+ALTER TABLE tasks ADD CONSTRAINT tasks_workload_check CHECK (workload IN ('LOW', 'MEDIUM', 'HIGH'));
+ALTER TABLE employee_profiles ADD COLUMN IF NOT EXISTS department_business VARCHAR(255);
 
 -- 6. TASK_DEPENDENCIES (Composite PK: task_id, depends_on_task_id)
 CREATE TABLE IF NOT EXISTS task_dependencies (
@@ -149,6 +175,7 @@ CREATE TABLE IF NOT EXISTS profile_change_requests (
     requester_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
     requested_data JSONB NOT NULL DEFAULT '{}'::jsonb,
+    current_data JSONB NOT NULL DEFAULT '{}'::jsonb,
     review_note VARCHAR(1000),
     reviewed_by BIGINT REFERENCES users(id) ON DELETE SET NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,

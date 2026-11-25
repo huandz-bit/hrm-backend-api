@@ -32,6 +32,10 @@ public class Task {
     @Column(name = "description", length = 2000)
     private String description;
 
+    @Column(name = "workload", length = 20)
+    @Builder.Default
+    private String workload = "MEDIUM"; // LOW, MEDIUM, HIGH
+
     @Column(name = "priority", nullable = false, length = 50)
     @Builder.Default
     private String priority = "MEDIUM"; // LOW, MEDIUM, HIGH, URGENT
@@ -91,6 +95,7 @@ public class Task {
         this.updatedAt = LocalDateTime.now();
         if (this.priority == null) this.priority = "MEDIUM";
         if (this.status == null) this.status = "TODO";
+        if (this.workload == null) this.workload = "MEDIUM";
     }
 
     @PreUpdate

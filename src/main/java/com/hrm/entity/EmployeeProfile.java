@@ -48,6 +48,9 @@ public class EmployeeProfile {
     @Column(name = "cccd", length = 12)
     private String cccd;
 
+    @Column(name = "department_business", length = 255)
+    private String departmentBusiness;
+
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "skills", columnDefinition = "jsonb")
     @Builder.Default

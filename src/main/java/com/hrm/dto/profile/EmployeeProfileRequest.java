@@ -1,6 +1,7 @@
 package com.hrm.dto.profile;
 
 import lombok.*;
+import jakarta.validation.constraints.Size;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -24,6 +25,9 @@ public class EmployeeProfileRequest {
     private String address;
 
     private String cccd;
+
+    @Size(max = 255, message = "Department business must not exceed 255 characters")
+    private String departmentBusiness;
 
     private List<Object> skills;
 

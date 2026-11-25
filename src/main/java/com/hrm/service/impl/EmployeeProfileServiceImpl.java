@@ -57,6 +57,7 @@ public class EmployeeProfileServiceImpl implements EmployeeProfileService {
                     .gender(request.getGender())
                     .address(request.getAddress())
                     .cccd(request.getCccd())
+                    .departmentBusiness(request.getDepartmentBusiness())
                     .skills(request.getSkills() != null ? request.getSkills() : new ArrayList<>())
                     .educations(request.getEducations() != null ? request.getEducations() : new ArrayList<>())
                     .certifications(request.getCertifications() != null ? request.getCertifications() : new ArrayList<>())
@@ -70,6 +71,7 @@ public class EmployeeProfileServiceImpl implements EmployeeProfileService {
             profile.setGender(request.getGender());
             profile.setAddress(request.getAddress());
             profile.setCccd(request.getCccd());
+            profile.setDepartmentBusiness(request.getDepartmentBusiness());
             profile.setSkills(request.getSkills() != null ? request.getSkills() : new ArrayList<>());
             profile.setEducations(request.getEducations() != null ? request.getEducations() : new ArrayList<>());
             profile.setCertifications(request.getCertifications() != null ? request.getCertifications() : new ArrayList<>());
@@ -84,7 +86,7 @@ public class EmployeeProfileServiceImpl implements EmployeeProfileService {
     /**
      * Quy tắc phân quyền:
      * - Người dùng tự xem/sửa hồ sơ của bản thân (targetUserId == currentUserId).
-     * - Chỉ người có vai trò ADMIN mới được phép xem/sửa hồ sơ của người khác.
+     * - ADMIN và HR được phép xem/sửa hồ sơ nhân sự.
      */
     private void validateAccessPermission(Long targetUserId, UserPrincipal currentUser) {
         if (currentUser == null) {
@@ -93,8 +95,9 @@ public class EmployeeProfileServiceImpl implements EmployeeProfileService {
 
         boolean isSelf = targetUserId.equals(currentUser.getId());
         boolean isAdmin = "ADMIN".equalsIgnoreCase(currentUser.getSystemRole());
+        boolean isHr = "HR".equalsIgnoreCase(currentUser.getSystemRole());
 
-        if (!isSelf && !isAdmin) {
+        if (!isSelf && !isAdmin && !isHr) {
             throw new BadRequestException("You do not have permission to view or modify this employee profile.");
         }
     }
@@ -109,6 +112,7 @@ public class EmployeeProfileServiceImpl implements EmployeeProfileService {
                     .gender(profile.getGender())
                     .address(profile.getAddress())
                     .cccd(profile.getCccd())
+                    .departmentBusiness(profile.getDepartmentBusiness())
                     .skills(profile.getSkills() != null ? profile.getSkills() : new ArrayList<>())
                     .educations(profile.getEducations() != null ? profile.getEducations() : new ArrayList<>())
                     .certifications(profile.getCertifications() != null ? profile.getCertifications() : new ArrayList<>())

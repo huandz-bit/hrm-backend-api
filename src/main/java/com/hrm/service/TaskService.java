@@ -3,6 +3,7 @@ package com.hrm.service;
 import com.hrm.dto.task.TaskAssignRequest;
 import com.hrm.dto.task.TaskRequest;
 import com.hrm.dto.task.TaskResponse;
+import com.hrm.dto.task.TaskCapacityResponse;
 import com.hrm.dto.task.TaskStatusUpdateRequest;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -22,6 +23,8 @@ public interface TaskService {
     TaskResponse getById(Long id);
 
     TaskResponse create(TaskRequest request, Long currentUserId);
+
+    TaskCapacityResponse checkCapacity(Long assigneeId, String workload, Long excludeTaskId);
 
     TaskResponse update(Long id, TaskRequest request, Long currentUserId);
 

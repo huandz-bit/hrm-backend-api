@@ -15,6 +15,7 @@ public class ProfileChangeRequest {
     @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "requester_id", nullable = false) private User requester;
     @Column(nullable = false, length = 20) @Builder.Default private String status = "PENDING";
     @JdbcTypeCode(SqlTypes.JSON) @Column(name = "requested_data", columnDefinition = "jsonb", nullable = false) @Builder.Default private Map<String, Object> requestedData = new HashMap<>();
+    @JdbcTypeCode(SqlTypes.JSON) @Column(name = "current_data", columnDefinition = "jsonb") @Builder.Default private Map<String, Object> currentData = new HashMap<>();
     @Column(length = 1000) private String reviewNote;
     @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "reviewed_by") private User reviewedBy;
     @Column(name = "created_at", updatable = false) private LocalDateTime createdAt;

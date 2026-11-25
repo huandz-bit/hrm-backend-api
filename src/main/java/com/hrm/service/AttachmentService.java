@@ -10,6 +10,8 @@ public interface AttachmentService {
 
     List<AttachmentResponse> getAttachments(String entityType, Long entityId);
 
+    AttachmentResponse getAttachmentById(Long attachmentId);
+
     AttachmentResponse uploadFile(String entityType, Long entityId, MultipartFile file, Long currentUserId);
 
     Resource downloadFile(Long attachmentId);

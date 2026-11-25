@@ -3,6 +3,7 @@ package com.hrm.service.impl;
 import com.hrm.dto.task.TaskAssignRequest;
 import com.hrm.dto.task.TaskRequest;
 import com.hrm.dto.task.TaskResponse;
+import com.hrm.dto.task.TaskCapacityResponse;
 import com.hrm.dto.task.TaskStatusUpdateRequest;
 import com.hrm.dto.user.UserResponse;
 import com.hrm.entity.*;
@@ -26,6 +27,8 @@ import java.util.Set;
 @RequiredArgsConstructor
 @Transactional
 public class TaskServiceImpl implements TaskService {
+
+    private static final int MAX_CAPACITY_UNITS = 8;
 
     private final TaskRepository taskRepository;
     private final ProjectRepository projectRepository;
@@ -71,6 +74,29 @@ public class TaskServiceImpl implements TaskService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public TaskCapacityResponse checkCapacity(Long assigneeId, String workload, Long excludeTaskId) {
+        if (!Set.of("LOW", "MEDIUM", "HIGH").contains(workload)) {
+            throw new BadRequestException("Workload must be LOW, MEDIUM, or HIGH.");
+        }
+        User assignee = userRepository.findById(assigneeId)
+                .orElseThrow(() -> new ResourceNotFoundException("Assignee user not found with id: " + assigneeId));
+        List<Task> openTasks = taskRepository.findByAssigneeIdAndStatusNotIn(assigneeId, List.of("COMPLETED", "CANCELLED"))
+                .stream().filter(task -> !task.getId().equals(excludeTaskId)).toList();
+        int high = (int) openTasks.stream().filter(task -> "HIGH".equalsIgnoreCase(task.getWorkload())).count();
+        int medium = (int) openTasks.stream().filter(task -> "MEDIUM".equalsIgnoreCase(task.getWorkload())).count();
+        int low = (int) openTasks.stream().filter(task -> "LOW".equalsIgnoreCase(task.getWorkload()) || task.getWorkload() == null).count();
+        int current = high * 4 + medium * 2 + low;
+        int added = "HIGH".equals(workload) ? 4 : "MEDIUM".equals(workload) ? 2 : 1;
+        int nextLoad = current + added;
+        boolean exceeded = nextLoad > MAX_CAPACITY_UNITS;
+        String counts = String.format("%d task Cao, %d Trung bình, %d Thấp", high, medium, low);
+        return TaskCapacityResponse.builder().assigneeId(assigneeId).highTasks(high).mediumTasks(medium).lowTasks(low)
+                .totalOpenTasks(openTasks.size()).currentLoadUnits(current).addedLoadUnits(added).capacityUnits(MAX_CAPACITY_UNITS)
+                .exceedsCapacity(exceeded).message(String.format("%s hiện có %d task chưa hoàn thành (%s). Sau khi giao task này, tải là %d/8 đơn vị sức chứa.", assignee.getFullName(), openTasks.size(), counts, nextLoad)).build();
+    }
+
+    @Override
     public TaskResponse create(TaskRequest request, Long currentUserId) {
         Project project = projectRepository.findById(request.getProjectId())
                 .orElseThrow(() -> new ResourceNotFoundException("Project not found with id: " + request.getProjectId()));
@@ -84,6 +110,7 @@ public class TaskServiceImpl implements TaskService {
             assignee = userRepository.findById(request.getAssigneeId())
                     .orElseThrow(() -> new ResourceNotFoundException("Assignee user not found with id: " + request.getAssigneeId()));
             validateTaskAssignment(project.getId(), creator, assignee);
+            checkCapacity(assignee.getId(), request.getWorkload() != null ? request.getWorkload() : "MEDIUM", null);
         }
 
         // Dependencies
@@ -104,6 +131,7 @@ public class TaskServiceImpl implements TaskService {
                 .project(project)
                 .title(request.getTitle())
                 .description(request.getDescription())
+                .workload(request.getWorkload() != null ? request.getWorkload() : "MEDIUM")
                 .priority(request.getPriority() != null ? request.getPriority() : "MEDIUM")
                 .status(request.getStatus() != null ? request.getStatus() : "TODO")
                 .assignee(assignee)
@@ -133,6 +161,9 @@ public class TaskServiceImpl implements TaskService {
 
         task.setTitle(request.getTitle());
         task.setDescription(request.getDescription());
+        if (request.getWorkload() != null) {
+            task.setWorkload(request.getWorkload());
+        }
         if (request.getPriority() != null) {
             task.setPriority(request.getPriority());
         }
@@ -149,6 +180,7 @@ public class TaskServiceImpl implements TaskService {
             User newAssignee = userRepository.findById(request.getAssigneeId())
                     .orElseThrow(() -> new ResourceNotFoundException("Assignee user not found with id: " + request.getAssigneeId()));
             validateTaskAssignment(task.getProject().getId(), currentUser, newAssignee);
+            checkCapacity(newAssignee.getId(), request.getWorkload() != null ? request.getWorkload() : task.getWorkload(), task.getId());
 
             String oldAssigneeName = task.getAssignee() != null ? task.getAssignee().getFullName() : "Unassigned";
             task.setAssignee(newAssignee);
@@ -350,6 +382,7 @@ public class TaskServiceImpl implements TaskService {
                 .projectName(task.getProject().getName())
                 .title(task.getTitle())
                 .description(task.getDescription())
+                .workload(task.getWorkload())
                 .priority(task.getPriority())
                 .status(task.getStatus())
                 .statusNote(task.getStatusNote())
