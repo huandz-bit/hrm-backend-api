@@ -1,4 +1,5 @@
 target/
+application-local.yml
 *.class
 .idea/
 *.iml

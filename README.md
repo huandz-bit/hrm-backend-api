@@ -293,3 +293,15 @@ Hỗ trợ quản lý hồ sơ nhân sự mở rộng (JSONB arrays & object) li
 }
 ```
 
+# CV digitization with Gemini
+
+The HR/Admin CV import endpoint uses the Gemini Developer API from the backend. For a local setup, paste the key into the ignored `application-local.yml` file at the backend root (never in the frontend or tracked `application.yml`):
+
+```yaml
+gemini:
+  api-key: "YOUR_GEMINI_API_KEY"
+  model: gemini-3.5-flash-lite
+  daily-limit: 20
+```
+
+Restart the backend after changing the file. `application-local.yml` is ignored by Git. The default model is `gemini-3.5-flash-lite`. `daily-limit: 20` caps this app at 20 CV import attempts per Vietnam calendar day, stored in PostgreSQL. Each attempt makes at most one provider request so the app does not spend extra project quota on automatic retries. Without a key, the real endpoint returns a configuration error; it does not return sample data. Accepted files: PDF, PNG, JPG/JPEG, up to 10 MB. The uploaded file is sent to Gemini for extraction and is not stored by this feature. HR/Admin reviews the extracted draft and saves it through the employee profile API.
