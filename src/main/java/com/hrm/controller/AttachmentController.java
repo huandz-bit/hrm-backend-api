@@ -4,6 +4,7 @@ import com.hrm.dto.ApiResponse;
 import com.hrm.dto.attachment.AttachmentResponse;
 import com.hrm.security.UserPrincipal;
 import com.hrm.service.AttachmentService;
+import com.hrm.service.ChatService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -27,6 +28,7 @@ import java.util.List;
 public class AttachmentController {
 
     private final AttachmentService attachmentService;
+    private final ChatService chatService;
 
     @GetMapping
     @Operation(summary = "Get attachments for an entity (TASK or PROJECT)")
@@ -38,6 +40,7 @@ public class AttachmentController {
         if ("PROFILE_CHANGE_REQUEST".equalsIgnoreCase(entityType)) {
             requireEvidenceAccess(list, userPrincipal);
         }
+        if ("CHAT_MESSAGE".equalsIgnoreCase(entityType) && (userPrincipal == null || !chatService.canAccessMessage(entityId, userPrincipal.getId()))) throw new AccessDeniedException("You cannot access these chat files.");
         return ResponseEntity.ok(ApiResponse.success("Attachments retrieved successfully", list));
     }
 
@@ -68,6 +71,7 @@ public class AttachmentController {
         if ("PROFILE_CHANGE_REQUEST".equalsIgnoreCase(metadata.getEntityType())) {
             requireEvidenceAccess(List.of(metadata), userPrincipal);
         }
+        if ("CHAT_MESSAGE".equalsIgnoreCase(metadata.getEntityType()) && (userPrincipal == null || !chatService.canAccessMessage(metadata.getEntityId(), userPrincipal.getId()))) throw new AccessDeniedException("You cannot access this chat file.");
         Resource resource = attachmentService.downloadFile(id);
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_OCTET_STREAM)

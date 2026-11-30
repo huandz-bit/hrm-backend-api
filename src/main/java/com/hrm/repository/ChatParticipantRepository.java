@@ -1,0 +1,2 @@
+package com.hrm.repository; import com.hrm.entity.ChatParticipant; import org.springframework.data.jpa.repository.JpaRepository; import java.util.*;
+public interface ChatParticipantRepository extends JpaRepository<ChatParticipant,Long> { boolean existsByConversationIdAndUserId(Long conversationId,Long userId); List<ChatParticipant> findByConversationId(Long conversationId); Optional<ChatParticipant> findByConversationIdAndUserId(Long conversationId,Long userId); }

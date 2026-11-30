@@ -1,0 +1,2 @@
+package com.hrm.dto.chat; import com.hrm.dto.attachment.AttachmentResponse; import lombok.*; import java.time.LocalDateTime; import java.util.*;
+@Getter @Setter @Builder @NoArgsConstructor @AllArgsConstructor public class ChatMessageResponse { private Long id; private Long senderId; private String senderName; private String content; private LocalDateTime createdAt; @Builder.Default private List<AttachmentResponse> attachments=new ArrayList<>(); @Builder.Default private List<Long> mentionedUserIds=new ArrayList<>(); }

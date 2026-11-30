@@ -103,6 +103,7 @@ public class TaskServiceImpl implements TaskService {
 
         User creator = userRepository.findById(currentUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + currentUserId));
+        rejectEmployeeManagement(creator);
 
         // Assignee handling
         User assignee = null;
@@ -158,6 +159,7 @@ public class TaskServiceImpl implements TaskService {
 
         User currentUser = userRepository.findById(currentUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + currentUserId));
+        rejectEmployeeManagement(currentUser);
 
         task.setTitle(request.getTitle());
         task.setDescription(request.getDescription());
@@ -199,6 +201,9 @@ public class TaskServiceImpl implements TaskService {
 
         User currentUser = userRepository.findById(currentUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + currentUserId));
+        if (isEmployee(currentUser) && (task.getAssignee() == null || !task.getAssignee().getId().equals(currentUserId))) {
+            throw new BadRequestException("Nhân viên chỉ được cập nhật trạng thái công việc được giao cho mình.");
+        }
 
         // Check dependencies if moving to COMPLETED or IN_PROGRESS
         if ("COMPLETED".equalsIgnoreCase(request.getStatus())) {
@@ -238,6 +243,7 @@ public class TaskServiceImpl implements TaskService {
 
         User currentUser = userRepository.findById(currentUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + currentUserId));
+        rejectEmployeeManagement(currentUser);
 
         User newAssignee = userRepository.findById(request.getAssigneeId())
                 .orElseThrow(() -> new ResourceNotFoundException("Assignee not found with id: " + request.getAssigneeId()));
@@ -260,6 +266,9 @@ public class TaskServiceImpl implements TaskService {
         Task task = taskRepository.findById(taskId)
                 .orElseThrow(() -> new ResourceNotFoundException("Task not found with id: " + taskId));
 
+        rejectEmployeeManagement(userRepository.findById(currentUserId)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + currentUserId)));
+
         User follower = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + userId));
 
@@ -272,6 +281,9 @@ public class TaskServiceImpl implements TaskService {
     public TaskResponse removeFollower(Long taskId, Long userId, Long currentUserId) {
         Task task = taskRepository.findById(taskId)
                 .orElseThrow(() -> new ResourceNotFoundException("Task not found with id: " + taskId));
+
+        rejectEmployeeManagement(userRepository.findById(currentUserId)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + currentUserId)));
 
         task.getFollowers().removeIf(u -> u.getId().equals(userId));
         task = taskRepository.save(task);
@@ -287,6 +299,9 @@ public class TaskServiceImpl implements TaskService {
         Task task = taskRepository.findById(taskId)
                 .orElseThrow(() -> new ResourceNotFoundException("Task not found with id: " + taskId));
 
+        rejectEmployeeManagement(userRepository.findById(currentUserId)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + currentUserId)));
+
         Task dependsOnTask = taskRepository.findById(dependsOnTaskId)
                 .orElseThrow(() -> new ResourceNotFoundException("Dependency task not found with id: " + dependsOnTaskId));
 
@@ -300,6 +315,9 @@ public class TaskServiceImpl implements TaskService {
         Task task = taskRepository.findById(taskId)
                 .orElseThrow(() -> new ResourceNotFoundException("Task not found with id: " + taskId));
 
+        rejectEmployeeManagement(userRepository.findById(currentUserId)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + currentUserId)));
+
         task.getDependencies().removeIf(t -> t.getId().equals(dependsOnTaskId));
         task = taskRepository.save(task);
         return mapToResponse(task);
@@ -309,7 +327,19 @@ public class TaskServiceImpl implements TaskService {
     public void delete(Long id, Long currentUserId) {
         Task task = taskRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Task not found with id: " + id));
+        rejectEmployeeManagement(userRepository.findById(currentUserId)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + currentUserId)));
         taskRepository.delete(task);
+    }
+
+    private boolean isEmployee(User user) {
+        return "EMPLOYEE".equalsIgnoreCase(user.getSystemRole());
+    }
+
+    private void rejectEmployeeManagement(User user) {
+        if (isEmployee(user)) {
+            throw new BadRequestException("Nhân viên không có quyền thay đổi cấu hình công việc.");
+        }
     }
 
     /**

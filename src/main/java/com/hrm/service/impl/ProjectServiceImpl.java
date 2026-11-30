@@ -9,6 +9,7 @@ import com.hrm.exception.BadRequestException;
 import com.hrm.exception.ResourceNotFoundException;
 import com.hrm.repository.*;
 import com.hrm.service.ProjectService;
+import com.hrm.service.ChatService;
 import com.hrm.service.NotificationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -30,6 +31,7 @@ public class ProjectServiceImpl implements ProjectService {
     private final TaskRepository taskRepository;
     private final ActivityLogRepository activityLogRepository;
     private final NotificationService notificationService;
+    private final ChatService chatService;
 
     @Override
     @Transactional(readOnly = true)
@@ -96,6 +98,7 @@ public class ProjectServiceImpl implements ProjectService {
                     .build();
             projectMemberRepository.save(creatorMember);
         }
+        chatService.syncProjectConversation(project.getId());
 
         // Log Activity
         ActivityLog log = ActivityLog.builder()
@@ -234,6 +237,7 @@ public class ProjectServiceImpl implements ProjectService {
                 .build();
 
         member = projectMemberRepository.save(member);
+        chatService.syncProjectConversation(projectId);
         notificationService.create(user.getId(), "PROJECT_ADDED", "Bạn đã được thêm vào dự án", "Bạn đã được thêm vào dự án “" + project.getName() + "”.", "/employee-projects");
         return mapMemberToResponse(member);
     }

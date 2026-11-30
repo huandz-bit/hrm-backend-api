@@ -293,15 +293,18 @@ Hỗ trợ quản lý hồ sơ nhân sự mở rộng (JSONB arrays & object) li
 }
 ```
 
-# CV digitization with Gemini
+# CV digitization with Dekt API
 
-The HR/Admin CV import endpoint uses the Gemini Developer API from the backend. For a local setup, paste the key into the ignored `application-local.yml` file at the backend root (never in the frontend or tracked `application.yml`):
+HR/Admin CV digitization reads PDF, DOCX, TXT, PNG, JPG/JPEG, WEBP, or BMP text locally in the browser (including OCR for image/scanned pages), then sends only the extracted text to the backend. The backend calls the OpenAI-compatible Dekt API. To configure it, paste the Dekt API key into the ignored `application-local.yml` file at the backend root (never in the frontend or tracked `application.yml`):
 
 ```yaml
-gemini:
-  api-key: "YOUR_GEMINI_API_KEY"
-  model: gemini-3.5-flash-lite
+dekthe:
+  api-key: "YOUR_DEKTHE_API_KEY"
+  base-url: https://api.dekthe.dev/v1
+  chat-model: claude-haiku-5-5
   daily-limit: 20
+  max-input-characters: 18000
+  max-output-tokens: 1800
 ```
 
-Restart the backend after changing the file. `application-local.yml` is ignored by Git. The default model is `gemini-3.5-flash-lite`. `daily-limit: 20` caps this app at 20 CV import attempts per Vietnam calendar day, stored in PostgreSQL. Each attempt makes at most one provider request so the app does not spend extra project quota on automatic retries. Without a key, the real endpoint returns a configuration error; it does not return sample data. Accepted files: PDF, PNG, JPG/JPEG, up to 10 MB. The uploaded file is sent to Gemini for extraction and is not stored by this feature. HR/Admin reviews the extracted draft and saves it through the employee profile API.
+Restart the backend after changing the file. `application-local.yml` is ignored by Git. The CV scan uses one `claude-haiku-5-5` chat request per attempt, with temperature 0, JSON-only output, a 1,800-token output cap, and an 18,000-character input cap. Only the five latest work and project entries are returned, with short descriptions. The app caps requests at 20 per Vietnam calendar day in PostgreSQL and does not automatically retry provider errors. `bge-m3` is not used for CV extraction; it is intended for a future semantic employee search feature. The uploaded file is not sent to Dekt or stored by this feature; browser-extracted text is sent to the backend. HR/Admin reviews the extracted draft and saves it through the employee profile API. Without a Dekt key, the real endpoint returns a configuration error; it does not return sample data.
