@@ -30,7 +30,7 @@ public class EmployeeProfile {
     @JoinColumn(name = "user_id")
     private User user;
 
-    @Column(name = "avatar_url", length = 500)
+    @Column(name = "avatar_url", columnDefinition = "text")
     private String avatarUrl;
 
     @Column(name = "phone", length = 20)

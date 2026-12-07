@@ -11,5 +11,5 @@ public interface TaskCommentService {
 
     CommentResponse addComment(Long taskId, CommentRequest request, Long currentUserId);
 
-    void deleteComment(Long commentId, Long currentUserId);
+    void deleteComment(Long taskId, Long commentId, Long currentUserId, boolean admin);
 }

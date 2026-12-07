@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.Base64;
 
 @Service
 @RequiredArgsConstructor
@@ -27,9 +28,35 @@ public class EmployeeProfileServiceImpl implements EmployeeProfileService {
     private final EmployeeProfileRepository employeeProfileRepository;
 
     @Override
+    public EmployeeProfileResponse updateAvatar(String avatarDataUrl, UserPrincipal currentUser) {
+        if (currentUser == null) throw new BadRequestException("Unauthorized");
+        if (avatarDataUrl == null || !avatarDataUrl.startsWith("data:image/jpeg;base64,"))
+            throw new BadRequestException("Ảnh đại diện phải là ảnh JPEG hợp lệ.");
+        byte[] bytes;
+        try { bytes = Base64.getDecoder().decode(avatarDataUrl.substring("data:image/jpeg;base64,".length())); }
+        catch (IllegalArgumentException ex) { throw new BadRequestException("Dữ liệu ảnh đại diện không hợp lệ."); }
+        if (bytes.length == 0 || bytes.length > 250_000 || bytes.length < 3
+                || (bytes[0] & 0xff) != 0xff || (bytes[1] & 0xff) != 0xd8 || (bytes[2] & 0xff) != 0xff)
+            throw new BadRequestException("Ảnh đại diện không hợp lệ hoặc quá 250 KB.");
+        User user = userRepository.findById(currentUser.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        EmployeeProfile profile = employeeProfileRepository.findById(user.getId()).orElseGet(() -> EmployeeProfile.builder().user(user).build());
+        profile.setAvatarUrl(avatarDataUrl);
+        employeeProfileRepository.save(profile);
+        return mapToResponse(user, profile);
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public EmployeeProfileResponse getProfile(Long targetUserId, UserPrincipal currentUser) {
         validateAccessPermission(targetUserId, currentUser);
+        if ("MANAGER".equalsIgnoreCase(currentUser.getSystemRole()) && !targetUserId.equals(currentUser.getId())) {
+            User target = userRepository.findById(targetUserId)
+                    .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + targetUserId));
+            if (currentUser.getDepartmentId() == null || target.getDepartment() == null
+                    || !currentUser.getDepartmentId().equals(target.getDepartment().getId()))
+                throw new BadRequestException("Chỉ xem được hồ sơ nhân viên cùng phòng ban.");
+        }
 
         User user = userRepository.findById(targetUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + targetUserId));
@@ -42,6 +69,9 @@ public class EmployeeProfileServiceImpl implements EmployeeProfileService {
     @Override
     public EmployeeProfileResponse updateProfile(Long targetUserId, EmployeeProfileRequest request, UserPrincipal currentUser) {
         validateAccessPermission(targetUserId, currentUser);
+        if (!"ADMIN".equalsIgnoreCase(currentUser.getSystemRole()) && !"HR".equalsIgnoreCase(currentUser.getSystemRole())) {
+            throw new BadRequestException("Thay đổi thông tin hồ sơ cần được HR phê duyệt.");
+        }
 
         User user = userRepository.findById(targetUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + targetUserId));
@@ -65,7 +95,7 @@ public class EmployeeProfileServiceImpl implements EmployeeProfileService {
                     .notes(request.getNotes() != null ? request.getNotes() : new HashMap<>())
                     .build();
         } else {
-            profile.setAvatarUrl(request.getAvatarUrl());
+            if (request.getAvatarUrl() != null) profile.setAvatarUrl(request.getAvatarUrl());
             profile.setPhone(request.getPhone());
             profile.setDateOfBirth(request.getDateOfBirth());
             profile.setGender(request.getGender());
@@ -97,7 +127,8 @@ public class EmployeeProfileServiceImpl implements EmployeeProfileService {
         boolean isAdmin = "ADMIN".equalsIgnoreCase(currentUser.getSystemRole());
         boolean isHr = "HR".equalsIgnoreCase(currentUser.getSystemRole());
 
-        if (!isSelf && !isAdmin && !isHr) {
+        boolean isManager = "MANAGER".equalsIgnoreCase(currentUser.getSystemRole());
+        if (!isSelf && !isAdmin && !isHr && !isManager) {
             throw new BadRequestException("You do not have permission to view or modify this employee profile.");
         }
     }

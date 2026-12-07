@@ -7,3 +7,4 @@ application-local.yml
 .settings/
 .project
 .classpath
+.tools/local-embedding/

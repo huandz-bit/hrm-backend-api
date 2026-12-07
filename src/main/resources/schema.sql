@@ -36,6 +36,10 @@ CREATE TABLE IF NOT EXISTS projects (
     description VARCHAR(1000),
     leader_id BIGINT NOT NULL,
     status VARCHAR(50) NOT NULL DEFAULT 'PLANNING', -- PLANNING, IN_PROGRESS, COMPLETED, CLOSED, CANCELLED
+    status_before_pause VARCHAR(50),
+    pause_reason VARCHAR(1000),
+    completion_status VARCHAR(16),
+    completion_reason VARCHAR(1000),
     start_date TIMESTAMP,
     end_date TIMESTAMP,
     created_by BIGINT NOT NULL,
@@ -80,7 +84,7 @@ CREATE TABLE IF NOT EXISTS tasks (
 -- 5a. EMPLOYEE PROFILES
 CREATE TABLE IF NOT EXISTS employee_profiles (
     user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
-    avatar_url VARCHAR(500),
+    avatar_url TEXT,
     phone VARCHAR(20),
     date_of_birth DATE,
     gender VARCHAR(20),
@@ -184,6 +188,7 @@ CREATE TABLE IF NOT EXISTS profile_change_requests (
 
 CREATE TABLE IF NOT EXISTS chat_conversations (
     id BIGSERIAL PRIMARY KEY, type VARCHAR(20) NOT NULL, project_id BIGINT UNIQUE REFERENCES projects(id) ON DELETE CASCADE,
+    department_id BIGINT UNIQUE REFERENCES departments(id) ON DELETE CASCADE,
     title VARCHAR(255), created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 CREATE TABLE IF NOT EXISTS chat_participants (

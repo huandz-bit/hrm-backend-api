@@ -34,6 +34,14 @@ public class ProjectMember {
     @Column(name = "joined_at")
     private LocalDateTime joinedAt;
 
+    public String getEffectiveProjectRole() {
+        if (project.getLeader().getId().equals(user.getId())) return "PROJECT_LEADER";
+        if ("PROJECT_LEADER".equalsIgnoreCase(projectRole) || "PROJECT_MEMBER".equalsIgnoreCase(projectRole)) {
+            return "MEMBER";
+        }
+        return projectRole;
+    }
+
     @PrePersist
     protected void onCreate() {
         if (this.joinedAt == null) {

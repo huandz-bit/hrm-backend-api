@@ -35,14 +35,7 @@ Mở project bằng IntelliJ IDEA / Eclipse hoặc chạy terminal:
 mvn clean spring-boot:run
 ```
 
-Hệ thống sẽ tự động tạo bảng và nạp sẵn dữ liệu mẫu (`DataInitializer`):
-- **Mật khẩu chung cho tất cả tài khoản mẫu**: `123456`
-- **Tài khoản mẫu**:
-  - Admin: `admin@hrm.com`
-  - IT Manager (Project Leader): `it.manager@hrm.com`
-  - Sales Manager (Project Manager): `sales.manager@hrm.com`
-  - Developer: `dev1@hrm.com`, `dev2@hrm.com`
-  - Sales Employee: `sales1@hrm.com`
+Hệ thống cập nhật cấu trúc bảng khi khởi động theo cấu hình JPA. Khởi tạo dữ liệu mẫu tự động đang tắt. Hãy đăng nhập bằng tài khoản đã được cấp trong cơ sở dữ liệu đang sử dụng.
 
 ### 3. Swagger UI
 👉 **[http://localhost:8080/swagger-ui.html](http://localhost:8080/swagger-ui.html)**
@@ -308,3 +301,53 @@ dekthe:
 ```
 
 Restart the backend after changing the file. `application-local.yml` is ignored by Git. The CV scan uses one `claude-haiku-5-5` chat request per attempt, with temperature 0, JSON-only output, a 1,800-token output cap, and an 18,000-character input cap. Only the five latest work and project entries are returned, with short descriptions. The app caps requests at 20 per Vietnam calendar day in PostgreSQL and does not automatically retry provider errors. `bge-m3` is not used for CV extraction; it is intended for a future semantic employee search feature. The uploaded file is not sent to Dekt or stored by this feature; browser-extracted text is sent to the backend. HR/Admin reviews the extracted draft and saves it through the employee profile API. Without a Dekt key, the real endpoint returns a configuration error; it does not return sample data.
+
+### Gợi ý giao task bằng vector và Claude
+
+PostgreSQL có thể lưu embedding bằng mảng `real[]` và tính cosine trực tiếp.
+Nếu muốn dùng pgvector, cài extension tương ứng với phiên bản PostgreSQL và
+chạy lệnh dưới đây trước lần đầu bật tính năng:
+
+```sql
+CREATE EXTENSION IF NOT EXISTS vector;
+```
+
+Backend chọn kiểu lưu trữ khi tạo bảng `employee_profile_vectors` và giữ kiểu
+đã dùng nếu bảng tồn tại. Với bảng cũ dùng `real[]`, sau khi cài pgvector
+có thể dừng backend và chuyển kiểu, rồi khởi động lại:
+
+```sql
+ALTER TABLE employee_profile_vectors
+    ALTER COLUMN embedding TYPE vector USING embedding::vector;
+```
+
+Chạy model embedding đa ngôn ngữ, ví dụ `ollama pull bge-m3` khi Ollama đang chạy.
+Cấu hình backend rồi khởi động lại:
+
+```powershell
+$env:EMBEDDING_ENABLED='true'
+$env:EMBEDDING_BASE_URL='http://localhost:11434/v1'
+$env:EMBEDDING_MODEL='bge-m3'
+$env:EMBEDDING_INCLUDE_DEMO='true'
+```
+
+`EMBEDDING_INCLUDE_DEMO=true` dành cho DB đồ án. Môi trường dùng hồ sơ thật
+giữ mặc định `false`. Có thể đổi sang dịch vụ tương thích `POST /embeddings`
+và cấu hình `EMBEDDING_API_KEY` nếu cần. Cấu hình Claude hiện có qua
+`DEKTHE_API_KEY`, `DEKTHE_BASE_URL` và `DEKTHE_CHAT_MODEL`.
+Claude mặc định phân tích nội dung task. Khi đã có quyền gửi bằng chứng
+chuyên môn tới dịch vụ Claude, bật `EMBEDDING_CLAUDE_EXPLANATIONS=true`.
+Backend gửi số thứ tự ứng viên và các trường chuyên môn đã chọn. Phản hồi
+API có `reasonSource: CLAUDE` khi lý do do Claude viết và `PROFILE` khi
+backend tạo lý do cục bộ.
+
+Nếu máy đã tải llama.cpp và Qwen vào `.tools/local-embedding`, có thể khởi
+động lại model local bằng `.\scripts\start-local-embedding.ps1` trong PowerShell.
+Cấu hình backend tương ứng là `http://127.0.0.1:11435/v1` và model
+`qwen3-embedding-0.6b`.
+
+Backend tự tạo bảng vector và lập chỉ mục cho hồ sơ đã lưu. Sau mỗi vòng, nó
+chờ 15 giây trước khi kiểm tra tiếp. Chỉ nội dung chuyên môn đã commit có thay
+đổi mới cần tạo lại vector. Vector có nội dung cũ được bỏ qua khi gợi ý.
+Nếu giai đoạn tạo vector chưa có kết quả, API trả trạng thái chưa sẵn sàng
+để quản lý thử lại. Khi embedding tắt, API dùng luồng gợi ý trước đây.

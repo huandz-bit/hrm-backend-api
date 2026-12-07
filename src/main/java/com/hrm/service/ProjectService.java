@@ -21,9 +21,11 @@ public interface ProjectService {
 
     ProjectResponse update(Long id, ProjectRequest request, Long currentUserId);
 
-    ProjectResponse closeProject(Long id, Long currentUserId);
+    ProjectResponse pauseProject(Long id, Long currentUserId, String reason);
+    ProjectResponse resumeProject(Long id, Long currentUserId);
+    ProjectResponse requestCompletion(Long id, Long currentUserId);
+    ProjectResponse decideCompletion(Long id, Long currentUserId, boolean approved, String reason);
 
-    void delete(Long id, Long currentUserId);
 
     List<ProjectMemberResponse> getMembers(Long projectId);
 

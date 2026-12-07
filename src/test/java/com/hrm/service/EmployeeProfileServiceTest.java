@@ -151,7 +151,7 @@ class EmployeeProfileServiceTest {
                 .skills(List.of("React", "TypeScript"))
                 .build();
 
-        EmployeeProfileResponse response = profileService.updateProfile(1L, request, employeePrincipal);
+        EmployeeProfileResponse response = profileService.updateProfile(1L, request, adminPrincipal);
 
         assertNotNull(response);
         assertNotNull(response.getProfile());
@@ -165,13 +165,15 @@ class EmployeeProfileServiceTest {
     void updateProfile_whenUserNotFound_throwsResourceNotFoundException() {
         when(userRepository.findById(999L)).thenReturn(Optional.empty());
 
-        UserPrincipal selfPrincipal = UserPrincipal.builder()
-                .id(999L)
-                .systemRole("EMPLOYEE")
-                .build();
-
         assertThrows(ResourceNotFoundException.class, () ->
-                profileService.updateProfile(999L, new EmployeeProfileRequest(), selfPrincipal)
+                profileService.updateProfile(999L, new EmployeeProfileRequest(), adminPrincipal)
         );
+    }
+
+    @Test
+    void updateProfile_employeeMustRequestApproval() {
+        assertThrows(BadRequestException.class, () ->
+                profileService.updateProfile(1L, new EmployeeProfileRequest(), employeePrincipal));
+        verify(employeeProfileRepository, never()).save(any());
     }
 }

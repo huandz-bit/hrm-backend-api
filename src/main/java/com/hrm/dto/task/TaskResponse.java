@@ -16,6 +16,7 @@ public class TaskResponse {
     private Long id;
     private Long projectId;
     private String projectName;
+    private String projectStatus;
     private String title;
     private String description;
     private String workload;

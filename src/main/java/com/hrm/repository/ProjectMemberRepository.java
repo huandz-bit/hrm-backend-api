@@ -21,5 +21,4 @@ public interface ProjectMemberRepository extends JpaRepository<ProjectMember, Pr
 
     boolean existsByProjectIdAndProjectRole(Long projectId, String projectRole);
 
-    void deleteByProjectIdAndUserId(Long projectId, Long userId);
 }

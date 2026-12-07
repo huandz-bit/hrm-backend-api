@@ -14,11 +14,11 @@ public interface TaskService {
 
     Page<TaskResponse> getTasksByProject(Long projectId, String status, Pageable pageable);
 
-    List<TaskResponse> getTasksByProjectList(Long projectId);
+    List<TaskResponse> getTasksByProjectList(Long projectId, String status);
 
-    Page<TaskResponse> getMyAssignedTasks(Long currentUserId, Pageable pageable);
+    Page<TaskResponse> getMyAssignedTasks(Long currentUserId, boolean admin, Pageable pageable);
 
-    List<TaskResponse> getMyFollowedTasks(Long currentUserId);
+    List<TaskResponse> getMyFollowedTasks(Long currentUserId, boolean admin);
 
     TaskResponse getById(Long id);
 

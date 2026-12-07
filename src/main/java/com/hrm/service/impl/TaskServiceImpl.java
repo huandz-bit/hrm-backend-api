@@ -44,25 +44,37 @@ public class TaskServiceImpl implements TaskService {
         if (!projectRepository.existsById(projectId)) {
             throw new ResourceNotFoundException("Project not found with id: " + projectId);
         }
-        return taskRepository.findByProjectId(projectId, pageable).map(this::mapToResponse);
+        String filter = normalizeStatusFilter(status);
+        Page<Task> tasks = filter == null ? taskRepository.findByProjectId(projectId, pageable)
+                : taskRepository.findByProjectIdAndStatus(projectId, filter, pageable);
+        return tasks.map(this::mapToResponse);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<TaskResponse> getTasksByProjectList(Long projectId) {
-        return taskRepository.findByProjectId(projectId).stream().map(this::mapToResponse).toList();
+    public List<TaskResponse> getTasksByProjectList(Long projectId, String status) {
+        String filter = normalizeStatusFilter(status);
+        List<Task> tasks = filter == null ? taskRepository.findByProjectId(projectId)
+                : taskRepository.findByProjectIdAndStatus(projectId, filter);
+        return tasks.stream().map(this::mapToResponse).toList();
+    }
+
+    private String normalizeStatusFilter(String status) {
+        if (status == null || status.isBlank() || "ALL".equalsIgnoreCase(status.trim())) return null;
+        String filter = status.trim().toUpperCase(java.util.Locale.ROOT);
+        return "DONE".equals(filter) ? "COMPLETED" : filter;
     }
 
     @Override
     @Transactional(readOnly = true)
-    public Page<TaskResponse> getMyAssignedTasks(Long currentUserId, Pageable pageable) {
-        return taskRepository.findByAssigneeId(currentUserId, pageable).map(this::mapToResponse);
+    public Page<TaskResponse> getMyAssignedTasks(Long currentUserId, boolean admin, Pageable pageable) {
+        return taskRepository.findAssignedTasksInScope(currentUserId, admin, pageable).map(this::mapToResponse);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<TaskResponse> getMyFollowedTasks(Long currentUserId) {
-        return taskRepository.findByFollowerUserId(currentUserId).stream().map(this::mapToResponse).toList();
+    public List<TaskResponse> getMyFollowedTasks(Long currentUserId, boolean admin) {
+        return taskRepository.findFollowedTasksInScope(currentUserId, admin).stream().map(this::mapToResponse).toList();
     }
 
     @Override
@@ -98,8 +110,10 @@ public class TaskServiceImpl implements TaskService {
 
     @Override
     public TaskResponse create(TaskRequest request, Long currentUserId) {
-        Project project = projectRepository.findById(request.getProjectId())
-                .orElseThrow(() -> new ResourceNotFoundException("Project not found with id: " + request.getProjectId()));
+        Project project = lockWritableProject(request.getProjectId());
+        if (request.getStatus() != null && !"TODO".equalsIgnoreCase(request.getStatus())) {
+            throw new BadRequestException("Công việc mới luôn bắt đầu ở trạng thái Cần làm.");
+        }
 
         User creator = userRepository.findById(currentUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + currentUserId));
@@ -110,7 +124,7 @@ public class TaskServiceImpl implements TaskService {
         if (request.getAssigneeId() != null) {
             assignee = userRepository.findById(request.getAssigneeId())
                     .orElseThrow(() -> new ResourceNotFoundException("Assignee user not found with id: " + request.getAssigneeId()));
-            validateTaskAssignment(project.getId(), creator, assignee);
+            validateTaskAssignment(project.getId(), assignee);
             checkCapacity(assignee.getId(), request.getWorkload() != null ? request.getWorkload() : "MEDIUM", null);
         }
 
@@ -134,7 +148,7 @@ public class TaskServiceImpl implements TaskService {
                 .description(request.getDescription())
                 .workload(request.getWorkload() != null ? request.getWorkload() : "MEDIUM")
                 .priority(request.getPriority() != null ? request.getPriority() : "MEDIUM")
-                .status(request.getStatus() != null ? request.getStatus() : "TODO")
+                .status("TODO")
                 .assignee(assignee)
                 .createdBy(creator)
                 .startDate(request.getStartDate())
@@ -154,8 +168,7 @@ public class TaskServiceImpl implements TaskService {
 
     @Override
     public TaskResponse update(Long id, TaskRequest request, Long currentUserId) {
-        Task task = taskRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Task not found with id: " + id));
+        Task task = findWritableTask(id);
 
         User currentUser = userRepository.findById(currentUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + currentUserId));
@@ -181,7 +194,7 @@ public class TaskServiceImpl implements TaskService {
         if (request.getAssigneeId() != null && (task.getAssignee() == null || !task.getAssignee().getId().equals(request.getAssigneeId()))) {
             User newAssignee = userRepository.findById(request.getAssigneeId())
                     .orElseThrow(() -> new ResourceNotFoundException("Assignee user not found with id: " + request.getAssigneeId()));
-            validateTaskAssignment(task.getProject().getId(), currentUser, newAssignee);
+            validateTaskAssignment(task.getProject().getId(), newAssignee);
             checkCapacity(newAssignee.getId(), request.getWorkload() != null ? request.getWorkload() : task.getWorkload(), task.getId());
 
             String oldAssigneeName = task.getAssignee() != null ? task.getAssignee().getFullName() : "Unassigned";
@@ -196,8 +209,7 @@ public class TaskServiceImpl implements TaskService {
 
     @Override
     public TaskResponse updateStatus(Long id, TaskStatusUpdateRequest request, Long currentUserId) {
-        Task task = taskRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Task not found with id: " + id));
+        Task task = findWritableTask(id);
 
         User currentUser = userRepository.findById(currentUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + currentUserId));
@@ -205,8 +217,16 @@ public class TaskServiceImpl implements TaskService {
             throw new BadRequestException("Nhân viên chỉ được cập nhật trạng thái công việc được giao cho mình.");
         }
 
-        // Check dependencies if moving to COMPLETED or IN_PROGRESS
-        if ("COMPLETED".equalsIgnoreCase(request.getStatus())) {
+        String nextStatus = request.getStatus().trim().toUpperCase(java.util.Locale.ROOT);
+        if (!Set.of("TODO", "IN_PROGRESS", "REVIEW", "COMPLETED", "CANCELLED").contains(nextStatus)) {
+            throw new BadRequestException("Trạng thái công việc không hợp lệ.");
+        }
+        Project project = task.getProject();
+        if ("PLANNING".equals(project.getStatus()) && Set.of("REVIEW", "COMPLETED").contains(nextStatus)) {
+            throw new BadRequestException("Hãy bắt đầu công việc trước khi gửi duyệt hoặc hoàn thành.");
+        }
+
+        if ("COMPLETED".equals(nextStatus)) {
             for (Task dep : task.getDependencies()) {
                 if (!"COMPLETED".equalsIgnoreCase(dep.getStatus())) {
                     throw new BadRequestException("Cannot complete task. Dependent task '" + dep.getTitle() + "' is not completed yet.");
@@ -215,15 +235,21 @@ public class TaskServiceImpl implements TaskService {
         }
 
         String oldStatus = task.getStatus();
-        if ("REVIEW".equalsIgnoreCase(oldStatus) && "IN_PROGRESS".equalsIgnoreCase(request.getStatus())
+        if ("REVIEW".equalsIgnoreCase(oldStatus) && "IN_PROGRESS".equals(nextStatus)
                 && (request.getNote() == null || request.getNote().isBlank())) {
             throw new BadRequestException("Cần nhập lý do từ chối công việc.");
         }
         if (request.getNote() != null && !request.getNote().isBlank()) {
             task.setStatusNote(request.getNote().trim());
         }
-        task.setStatus(request.getStatus());
+        task.setStatus(nextStatus);
         task = taskRepository.save(task);
+        if ("PLANNING".equals(project.getStatus()) && "IN_PROGRESS".equals(nextStatus)) {
+            project.setStatus("ACTIVE");
+            activityLogRepository.save(ActivityLog.builder().entityType("PROJECT").entityId(project.getId())
+                    .action("PROJECT_STARTED").oldValue("PLANNING").newValue("ACTIVE")
+                    .performedBy(currentUser).build());
+        }
 
         String note = request.getNote() != null ? " (" + request.getNote() + ")" : "";
         logActivity(task.getId(), "STATUS_CHANGED", oldStatus, request.getStatus() + note, currentUser);
@@ -238,8 +264,7 @@ public class TaskServiceImpl implements TaskService {
 
     @Override
     public TaskResponse assignTask(Long id, TaskAssignRequest request, Long currentUserId) {
-        Task task = taskRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Task not found with id: " + id));
+        Task task = findWritableTask(id);
 
         User currentUser = userRepository.findById(currentUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + currentUserId));
@@ -248,7 +273,7 @@ public class TaskServiceImpl implements TaskService {
         User newAssignee = userRepository.findById(request.getAssigneeId())
                 .orElseThrow(() -> new ResourceNotFoundException("Assignee not found with id: " + request.getAssigneeId()));
 
-        validateTaskAssignment(task.getProject().getId(), currentUser, newAssignee);
+        validateTaskAssignment(task.getProject().getId(), newAssignee);
 
         String oldAssigneeName = task.getAssignee() != null ? task.getAssignee().getFullName() : "Unassigned";
         task.setAssignee(newAssignee);
@@ -263,8 +288,7 @@ public class TaskServiceImpl implements TaskService {
 
     @Override
     public TaskResponse addFollower(Long taskId, Long userId, Long currentUserId) {
-        Task task = taskRepository.findById(taskId)
-                .orElseThrow(() -> new ResourceNotFoundException("Task not found with id: " + taskId));
+        Task task = findWritableTask(taskId);
 
         rejectEmployeeManagement(userRepository.findById(currentUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + currentUserId)));
@@ -279,8 +303,7 @@ public class TaskServiceImpl implements TaskService {
 
     @Override
     public TaskResponse removeFollower(Long taskId, Long userId, Long currentUserId) {
-        Task task = taskRepository.findById(taskId)
-                .orElseThrow(() -> new ResourceNotFoundException("Task not found with id: " + taskId));
+        Task task = findWritableTask(taskId);
 
         rejectEmployeeManagement(userRepository.findById(currentUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + currentUserId)));
@@ -296,8 +319,7 @@ public class TaskServiceImpl implements TaskService {
             throw new BadRequestException("A task cannot depend on itself");
         }
 
-        Task task = taskRepository.findById(taskId)
-                .orElseThrow(() -> new ResourceNotFoundException("Task not found with id: " + taskId));
+        Task task = findWritableTask(taskId);
 
         rejectEmployeeManagement(userRepository.findById(currentUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + currentUserId)));
@@ -312,8 +334,7 @@ public class TaskServiceImpl implements TaskService {
 
     @Override
     public TaskResponse removeDependency(Long taskId, Long dependsOnTaskId, Long currentUserId) {
-        Task task = taskRepository.findById(taskId)
-                .orElseThrow(() -> new ResourceNotFoundException("Task not found with id: " + taskId));
+        Task task = findWritableTask(taskId);
 
         rejectEmployeeManagement(userRepository.findById(currentUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + currentUserId)));
@@ -325,11 +346,27 @@ public class TaskServiceImpl implements TaskService {
 
     @Override
     public void delete(Long id, Long currentUserId) {
-        Task task = taskRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Task not found with id: " + id));
+        Task task = findWritableTask(id);
         rejectEmployeeManagement(userRepository.findById(currentUserId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found with id: " + currentUserId)));
         taskRepository.delete(task);
+    }
+
+    private Project lockWritableProject(Long projectId) {
+        Project project = projectRepository.findByIdForUpdate(projectId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy dự án."));
+        if (project.isPaused()) {
+            throw new BadRequestException("Dự án đang tạm dừng. Hãy tiếp tục dự án trước khi thay đổi công việc.");
+        }
+        return project;
+    }
+
+    private Task findWritableTask(Long taskId) {
+        Long projectId = taskRepository.findProjectIdByTaskId(taskId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy công việc."));
+        lockWritableProject(projectId);
+        return taskRepository.findById(taskId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy công việc."));
     }
 
     private boolean isEmployee(User user) {
@@ -342,28 +379,9 @@ public class TaskServiceImpl implements TaskService {
         }
     }
 
-    /**
-     * Enforce business rule from PDF:
-     * - Project Leader can assign to any member in project.
-     * - Project Manager can only assign to employees within their own department.
-     */
-    private void validateTaskAssignment(Long projectId, User assigner, User assignee) {
-        // Assignee must be a member of the project
-        boolean isMember = projectMemberRepository.existsByProjectIdAndUserId(projectId, assignee.getId());
-        if (!isMember) {
+    private void validateTaskAssignment(Long projectId, User assignee) {
+        if (!projectMemberRepository.existsByProjectIdAndUserId(projectId, assignee.getId())) {
             throw new BadRequestException("Assignee (" + assignee.getFullName() + ") is not a member of this project.");
-        }
-
-        // Check assigner role in project
-        ProjectMember assignerMember = projectMemberRepository.findByProjectIdAndUserId(projectId, assigner.getId())
-                .orElse(null);
-
-        if (assignerMember != null && "PROJECT_MANAGER".equalsIgnoreCase(assignerMember.getProjectRole())) {
-            // Must belong to the same department (không giao chéo phòng ban)
-            if (assigner.getDepartment() == null || assignee.getDepartment() == null
-                    || !assigner.getDepartment().getId().equals(assignee.getDepartment().getId())) {
-                throw new BadRequestException("Project Manager can only assign tasks to employees in their own department.");
-            }
         }
     }
 
@@ -410,6 +428,7 @@ public class TaskServiceImpl implements TaskService {
                 .id(task.getId())
                 .projectId(task.getProject().getId())
                 .projectName(task.getProject().getName())
+                .projectStatus(task.getProject().getStatus())
                 .title(task.getTitle())
                 .description(task.getDescription())
                 .workload(task.getWorkload())

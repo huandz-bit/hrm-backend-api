@@ -35,7 +35,7 @@ public class ProfileChangeRequestServiceImpl implements ProfileChangeRequestServ
     private static final long MAX_FILE_SIZE = 10L * 1024 * 1024;
     private static final Set<String> ALLOWED_EXTENSIONS = Set.of("pdf", "png", "jpg", "jpeg");
     private static final List<String> PROFILE_FIELDS = List.of(
-            "avatarUrl", "phone", "dateOfBirth", "gender", "address", "cccd", "departmentBusiness",
+            "phone", "dateOfBirth", "gender", "address", "cccd", "departmentBusiness",
             "skills", "educations", "certifications", "languages", "notes"
     );
 
@@ -147,6 +147,7 @@ public class ProfileChangeRequestServiceImpl implements ProfileChangeRequestServ
                     ? new EmployeeProfileDto()
                     : currentProfile.getProfile();
             Map<String, Object> mergedData = profileMap(currentDto);
+            requestedData.remove("avatarUrl");
             mergedData.putAll(requestedData);
             EmployeeProfileRequest payload = mapper.convertValue(mergedData, EmployeeProfileRequest.class);
             profiles.updateProfile(change.getRequester().getId(), payload, current);

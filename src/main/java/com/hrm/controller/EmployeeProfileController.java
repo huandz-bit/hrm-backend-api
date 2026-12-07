@@ -23,6 +23,15 @@ public class EmployeeProfileController {
 
     private final EmployeeProfileService employeeProfileService;
 
+    @PutMapping("/me/avatar")
+    @Operation(summary = "Update current user's avatar immediately")
+    public ResponseEntity<ApiResponse<EmployeeProfileResponse>> updateMyAvatar(
+            @RequestBody java.util.Map<String, String> body,
+            @AuthenticationPrincipal UserPrincipal userPrincipal) {
+        EmployeeProfileResponse response = employeeProfileService.updateAvatar(body.get("avatarDataUrl"), userPrincipal);
+        return ResponseEntity.ok(ApiResponse.success("Avatar updated successfully", response));
+    }
+
     @GetMapping("/me")
     @Operation(summary = "Get current authenticated user's profile", description = "Returns user details along with profile (or null if not yet created)")
     public ResponseEntity<ApiResponse<EmployeeProfileResponse>> getMyProfile(

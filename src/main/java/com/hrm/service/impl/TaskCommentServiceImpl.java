@@ -68,9 +68,12 @@ public class TaskCommentServiceImpl implements TaskCommentService {
     }
 
     @Override
-    public void deleteComment(Long commentId, Long currentUserId) {
-        TaskComment comment = commentRepository.findById(commentId)
-                .orElseThrow(() -> new ResourceNotFoundException("Comment not found with id: " + commentId));
+    public void deleteComment(Long taskId, Long commentId, Long currentUserId, boolean admin) {
+        TaskComment comment = commentRepository.findByIdAndTaskId(commentId, taskId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy bình luận trong công việc này."));
+        if (!admin && !currentUserId.equals(comment.getUser().getId())) {
+            throw new org.springframework.security.access.AccessDeniedException("Bạn chỉ được xóa bình luận của mình.");
+        }
         commentRepository.delete(comment);
     }
 

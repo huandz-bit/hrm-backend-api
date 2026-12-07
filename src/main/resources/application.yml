@@ -40,3 +40,12 @@ dekthe:
   daily-limit: ${DEKTHE_CV_DAILY_LIMIT:20}
   max-input-characters: ${DEKTHE_CV_MAX_INPUT_CHARACTERS:18000}
   max-output-tokens: ${DEKTHE_CV_MAX_OUTPUT_TOKENS:8192}
+
+embedding:
+  enabled: ${EMBEDDING_ENABLED:false}
+  base-url: ${EMBEDDING_BASE_URL:http://localhost:11434/v1}
+  model: ${EMBEDDING_MODEL:bge-m3}
+  api-key: ${EMBEDDING_API_KEY:}
+  include-demo: ${EMBEDDING_INCLUDE_DEMO:false}
+  claude-explanations: ${EMBEDDING_CLAUDE_EXPLANATIONS:false}
+  sync-delay-ms: ${EMBEDDING_SYNC_DELAY_MS:15000}

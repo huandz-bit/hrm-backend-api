@@ -1,0 +1,102 @@
+[
+  {
+    "id": "TC01",
+    "label": "Đối soát tồn kho bằng cách diễn đạt tự nhiên",
+    "projectId": 1,
+    "title": "Số trên hệ thống khác số đếm tại kho",
+    "description": "Tìm mã hàng nào đang lệch giữa số đếm thực tế và số trong hệ thống, truy nguyên sai lệch rồi lập bảng tổng hợp bằng Excel.",
+    "workload": "MEDIUM",
+    "topUserId": 25,
+    "expected": "Kiểm kê và đối soát tồn kho đứng đầu."
+  },
+  {
+    "id": "TC02",
+    "label": "Kiểm nhận hàng nhập bị sai",
+    "projectId": 1,
+    "title": "Hàng nhập có kiện thiếu và sai quy cách",
+    "description": "Kiểm đếm lô vừa về, đối chiếu với phiếu nhập, đánh dấu các kiện sai quy cách và ghi lại chênh lệch trước khi đưa hàng vào vị trí lưu kho.",
+    "workload": "HIGH",
+    "topUserId": 24,
+    "expected": "Kiểm nhận và lưu kho hàng nhập đứng đầu."
+  },
+  {
+    "id": "TC03",
+    "label": "Điều phối giao nhận hàng xuất",
+    "projectId": 1,
+    "title": "Xử lý các vận đơn giao không thành công",
+    "description": "Đối soát các phiếu xuất với đơn bán, cập nhật danh sách cho hãng vận chuyển, bố trí lượt lấy hàng lại và theo dõi vận đơn giao thất bại.",
+    "workload": "HIGH",
+    "topUserId": 26,
+    "expected": "Điều phối giao nhận hàng xuất đứng đầu."
+  },
+  {
+    "id": "TC04",
+    "label": "Đổi trả và hoàn tiền sau bán",
+    "projectId": 1,
+    "title": "Xử lý khách yêu cầu trả hàng",
+    "description": "Kiểm tra điều kiện đổi trả, đối chiếu hàng với đơn gốc, theo dõi yêu cầu bảo hành và phối hợp hoàn tiền nếu đủ điều kiện.",
+    "workload": "MEDIUM",
+    "topUserId": 21,
+    "expected": "Đổi trả và chăm sóc sau bán đứng đầu."
+  },
+  {
+    "id": "TC05",
+    "label": "Viết nội dung hướng dẫn khách",
+    "projectId": 1,
+    "title": "Làm FAQ và clip hướng dẫn bảo quản áo",
+    "description": "Từ các câu hỏi sản phẩm sau bán, viết FAQ, bổ sung ảnh minh họa và biên tập video ngắn hướng dẫn khách sử dụng, giặt và bảo quản áo.",
+    "workload": "LOW",
+    "topUserId": 22,
+    "expected": "Hướng dẫn sử dụng và nội dung hỗ trợ đứng đầu."
+  },
+  {
+    "id": "TC06",
+    "label": "Phát triển kênh đại lý",
+    "projectId": 1,
+    "title": "Mở rộng điểm bán qua đại lý",
+    "description": "Tìm đại lý tiềm năng, đánh giá độ phù hợp, trao đổi chính sách chiết khấu và lên lịch theo dõi đơn nhập lại của từng đại lý.",
+    "workload": "HIGH",
+    "topUserId": 6,
+    "expected": "Phát triển và chăm sóc đại lý đứng đầu."
+  },
+  {
+    "id": "TC07",
+    "label": "Khuyến mại và đối tác truyền thông",
+    "projectId": 1,
+    "title": "Phối hợp đối tác triển khai ưu đãi",
+    "description": "Lên chương trình khuyến mại, thống nhất với đối tác truyền thông về điều kiện áp dụng, soạn thông điệp bán hàng và theo dõi phản hồi.",
+    "workload": "MEDIUM",
+    "topUserId": 10,
+    "expected": "Khuyến mại và đối tác tiếp thị đứng đầu."
+  },
+  {
+    "id": "TC08",
+    "label": "Giới hạn thành viên trong dự án nhỏ",
+    "projectId": 2,
+    "title": "Lập kế hoạch chiến dịch bán hàng theo mùa",
+    "description": "Phân bổ ngân sách theo kênh, phối hợp lập chương trình bán và đo lường hiệu quả chiến dịch. Chỉ gợi ý người thuộc dự án này.",
+    "workload": "MEDIUM",
+    "topUserId": 8,
+    "expected": "Chỉ có quản lý chiến dịch marketing thuộc dự án được gợi ý."
+  },
+  {
+    "id": "TC09",
+    "label": "Điều kiện ngoại ngữ bắt buộc",
+    "projectId": 1,
+    "title": "Gọi đối tác nước ngoài xử lý lịch giao",
+    "description": "Trao đổi với đối tác về lịch giao hàng và xác nhận nội dung bằng email. Bắt buộc tiếng Anh B2 trở lên.",
+    "workload": "HIGH",
+    "topUserId": null,
+    "expected": "Không gợi ý ai khi dự án không có hồ sơ ghi CEFR B2 trở lên."
+  },
+  {
+    "id": "TC10",
+    "label": "Yêu cầu mơ hồ cần hỏi lại",
+    "projectId": 1,
+    "title": "Xử lý phần việc còn lại",
+    "description": "Nhờ một người xử lý phần việc còn lại và báo lại khi xong.",
+    "workload": "LOW",
+    "topUserId": null,
+    "expected": "Hỏi xác nhận thêm về nội dung công việc trước khi gợi ý."
+  }
+]

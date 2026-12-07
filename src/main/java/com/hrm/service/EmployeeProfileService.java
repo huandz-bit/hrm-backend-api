@@ -9,4 +9,6 @@ public interface EmployeeProfileService {
     EmployeeProfileResponse getProfile(Long targetUserId, UserPrincipal currentUser);
 
     EmployeeProfileResponse updateProfile(Long targetUserId, EmployeeProfileRequest request, UserPrincipal currentUser);
+
+    EmployeeProfileResponse updateAvatar(String avatarDataUrl, UserPrincipal currentUser);
 }

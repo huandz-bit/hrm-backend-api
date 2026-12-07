@@ -30,9 +30,12 @@ public class DataInitializer implements CommandLineRunner {
     @Override
     public void run(String... args) {
         if (userRepository.count() == 0) {
+            String seedPassword = System.getenv("WORKSPHERE_SEED_PASSWORD");
+            if (seedPassword == null || seedPassword.length() < 12) {
+                throw new IllegalStateException("Cấu hình WORKSPHERE_SEED_PASSWORD ít nhất 12 ký tự trước khi tạo dữ liệu mẫu.");
+            }
             log.info("Database is empty. Initializing sample data for Team-Project-Task System...");
-
-            String defaultPass = passwordEncoder.encode("123456");
+            String defaultPass = passwordEncoder.encode(seedPassword);
 
             // 1. Departments
             Department itDept = Department.builder()

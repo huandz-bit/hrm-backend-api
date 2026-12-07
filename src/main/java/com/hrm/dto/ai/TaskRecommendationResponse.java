@@ -16,6 +16,7 @@ public class TaskRecommendationResponse {
         private String departmentName;
         private int score;
         private List<String> reasons;
+        private String reasonSource;
         private List<String> missingInformation;
         private int openTasks;
         private int currentLoadUnits;

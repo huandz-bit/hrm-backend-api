@@ -19,6 +19,9 @@ public class ProjectResponse {
     private Long createdById;
     private String createdByName;
     private String status;
+    private String pauseReason;
+    private String completionStatus;
+    private String completionReason;
     private LocalDateTime startDate;
     private LocalDateTime endDate;
     private int memberCount;

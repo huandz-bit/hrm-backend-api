@@ -34,7 +34,7 @@ public class DashboardServiceImpl implements DashboardService {
     public DashboardOverviewResponse getOverview() {
         long totalProjects = projectRepository.count();
         long activeProjects = projectRepository.findByStatus("IN_PROGRESS").size()
-                + projectRepository.findByStatus("PLANNING").size();
+                + projectRepository.findByStatus("ACTIVE").size();
         long completedProjects = projectRepository.findByStatus("COMPLETED").size()
                 + projectRepository.findByStatus("CLOSED").size();
 

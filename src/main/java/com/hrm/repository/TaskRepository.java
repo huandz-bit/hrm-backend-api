@@ -19,6 +19,7 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
     Page<Task> findByProjectId(Long projectId, Pageable pageable);
 
     List<Task> findByProjectIdAndStatus(Long projectId, String status);
+    Page<Task> findByProjectIdAndStatus(Long projectId, String status, Pageable pageable);
 
     List<Task> findByAssigneeId(Long assigneeId);
 
@@ -26,16 +27,29 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
 
     List<Task> findByAssigneeIdAndStatusNotIn(Long assigneeId, List<String> statuses, org.springframework.data.domain.Sort sort);
 
-    Page<Task> findByAssigneeId(Long assigneeId, Pageable pageable);
+    @Query("""
+            SELECT t FROM Task t WHERE t.assignee.id = :userId
+              AND (:admin = true OR t.project.leader.id = :userId OR EXISTS (
+                  SELECT m FROM ProjectMember m WHERE m.project = t.project AND m.user.id = :userId))
+            """)
+    Page<Task> findAssignedTasksInScope(@Param("userId") Long userId, @Param("admin") boolean admin, Pageable pageable);
+
+    @Query("SELECT t.project.id FROM Task t WHERE t.id = :taskId")
+    java.util.Optional<Long> findProjectIdByTaskId(@Param("taskId") Long taskId);
 
     List<Task> findByCreatedById(Long createdById);
 
-    @Query("SELECT t FROM Task t JOIN t.followers f WHERE f.id = :userId")
-    List<Task> findByFollowerUserId(@Param("userId") Long userId);
+    @Query("""
+            SELECT t FROM Task t JOIN t.followers f WHERE f.id = :userId
+              AND (:admin = true OR t.project.leader.id = :userId OR EXISTS (
+                  SELECT m FROM ProjectMember m WHERE m.project = t.project AND m.user.id = :userId))
+            """)
+    List<Task> findFollowedTasksInScope(@Param("userId") Long userId, @Param("admin") boolean admin);
 
     long countByProjectId(Long projectId);
 
     long countByProjectIdAndStatus(Long projectId, String status);
+    boolean existsByProjectIdAndStatusIn(Long projectId, List<String> statuses);
 
     long countByStatus(String status);
 

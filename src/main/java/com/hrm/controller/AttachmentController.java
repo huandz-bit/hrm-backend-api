@@ -3,6 +3,7 @@ package com.hrm.controller;
 import com.hrm.dto.ApiResponse;
 import com.hrm.dto.attachment.AttachmentResponse;
 import com.hrm.security.UserPrincipal;
+import com.hrm.security.ProjectAccess;
 import com.hrm.service.AttachmentService;
 import com.hrm.service.ChatService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -29,6 +30,7 @@ public class AttachmentController {
 
     private final AttachmentService attachmentService;
     private final ChatService chatService;
+    private final ProjectAccess projectAccess;
 
     @GetMapping
     @Operation(summary = "Get attachments for an entity (TASK or PROJECT)")
@@ -36,6 +38,7 @@ public class AttachmentController {
             @RequestParam String entityType,
             @RequestParam Long entityId,
             @AuthenticationPrincipal UserPrincipal userPrincipal) {
+        requireProjectFileAccess(entityType, entityId, userPrincipal);
         List<AttachmentResponse> list = attachmentService.getAttachments(entityType, entityId);
         if ("PROFILE_CHANGE_REQUEST".equalsIgnoreCase(entityType)) {
             requireEvidenceAccess(list, userPrincipal);
@@ -58,6 +61,7 @@ public class AttachmentController {
             );
         }
         Long currentUserId = userPrincipal != null ? userPrincipal.getId() : 1L;
+        requireProjectFileAccess(entityType, entityId, userPrincipal);
         AttachmentResponse response = attachmentService.uploadFile(entityType, entityId, file, currentUserId);
         return ResponseEntity.ok(ApiResponse.success("File uploaded successfully", response));
     }
@@ -68,6 +72,7 @@ public class AttachmentController {
             @PathVariable Long id,
             @AuthenticationPrincipal UserPrincipal userPrincipal) {
         AttachmentResponse metadata = attachmentService.getAttachmentById(id);
+        requireProjectFileAccess(metadata.getEntityType(), metadata.getEntityId(), userPrincipal);
         if ("PROFILE_CHANGE_REQUEST".equalsIgnoreCase(metadata.getEntityType())) {
             requireEvidenceAccess(List.of(metadata), userPrincipal);
         }
@@ -85,6 +90,7 @@ public class AttachmentController {
             @PathVariable Long id,
             @AuthenticationPrincipal UserPrincipal userPrincipal) {
         AttachmentResponse metadata = attachmentService.getAttachmentById(id);
+        requireProjectFileAccess(metadata.getEntityType(), metadata.getEntityId(), userPrincipal);
         if ("PROFILE_CHANGE_REQUEST".equalsIgnoreCase(metadata.getEntityType())) {
             throw new org.springframework.web.server.ResponseStatusException(
                     org.springframework.http.HttpStatus.FORBIDDEN,
@@ -92,8 +98,21 @@ public class AttachmentController {
             );
         }
         Long currentUserId = userPrincipal != null ? userPrincipal.getId() : 1L;
+        if (isProjectFile(metadata.getEntityType()) && !projectAccess.isAdmin(userPrincipal)
+                && !userPrincipal.getId().equals(metadata.getUploadedById())) {
+            throw new AccessDeniedException("Bạn chỉ được xóa tệp do mình tải lên.");
+        }
         attachmentService.deleteAttachment(id, currentUserId);
         return ResponseEntity.ok(ApiResponse.success("Attachment deleted successfully", null));
+    }
+
+    private boolean isProjectFile(String entityType) {
+        return "PROJECT".equalsIgnoreCase(entityType) || "TASK".equalsIgnoreCase(entityType);
+    }
+
+    private void requireProjectFileAccess(String entityType, Long entityId, UserPrincipal user) {
+        if ("PROJECT".equalsIgnoreCase(entityType)) projectAccess.requireProject(entityId, user);
+        if ("TASK".equalsIgnoreCase(entityType)) projectAccess.requireTask(entityId, user);
     }
 
     private void requireEvidenceAccess(List<AttachmentResponse> evidence, UserPrincipal userPrincipal) {

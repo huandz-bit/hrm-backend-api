@@ -35,7 +35,12 @@ public class UserController {
     @Operation(summary = "Get all users with pagination, optionally filter by department")
     public ResponseEntity<ApiResponse<?>> getAll(
             @RequestParam(required = false) Long departmentId,
+            @AuthenticationPrincipal UserPrincipal currentUser,
             Pageable pageable) {
+        if (currentUser != null && "MANAGER".equalsIgnoreCase(currentUser.getSystemRole())) {
+            if (currentUser.getDepartmentId() == null) return ResponseEntity.ok(ApiResponse.success("Users retrieved successfully", List.of()));
+            return ResponseEntity.ok(ApiResponse.success("Users retrieved successfully", userService.getByDepartmentId(currentUser.getDepartmentId())));
+        }
         if (departmentId != null) {
             List<UserResponse> users = userService.getByDepartmentId(departmentId);
             return ResponseEntity.ok(ApiResponse.success("Users retrieved successfully", users));
@@ -46,13 +51,16 @@ public class UserController {
 
     @GetMapping("/{id}")
     @Operation(summary = "Get user by ID")
-    public ResponseEntity<ApiResponse<UserResponse>> getById(@PathVariable Long id) {
+    public ResponseEntity<ApiResponse<UserResponse>> getById(@PathVariable Long id, @AuthenticationPrincipal UserPrincipal currentUser) {
         UserResponse response = userService.getById(id);
+        if (currentUser != null && "MANAGER".equalsIgnoreCase(currentUser.getSystemRole())
+                && (currentUser.getDepartmentId() == null || !currentUser.getDepartmentId().equals(response.getDepartmentId())))
+            throw new AccessDeniedException("Chỉ xem được nhân sự cùng phòng ban.");
         return ResponseEntity.ok(ApiResponse.success("User retrieved successfully", response));
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR', 'MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR')")
     @Operation(summary = "Create a new user / employee")
     public ResponseEntity<ApiResponse<UserResponse>> create(@Valid @RequestBody UserRequest request,
                                                             @AuthenticationPrincipal UserPrincipal currentUser) {
@@ -67,7 +75,7 @@ public class UserController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR', 'MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR')")
     @Operation(summary = "Update user information")
     public ResponseEntity<ApiResponse<UserResponse>> update(@PathVariable Long id,
                                                             @Valid @RequestBody UserRequest request,
@@ -86,7 +94,7 @@ public class UserController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'HR', 'MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR')")
     @Operation(summary = "Deactivate user")
     public ResponseEntity<ApiResponse<Void>> delete(@PathVariable Long id,
                                                     @AuthenticationPrincipal UserPrincipal currentUser) {
